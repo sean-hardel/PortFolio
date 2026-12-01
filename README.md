@@ -56,9 +56,9 @@ docker/         configuration nginx et en-têtes de sécurité
 - `develop` : intégration, protégée
 - une issue par tâche, une branche par issue (`feat/7-hero-terminal`, `ci/12-deploy-pages`…), une PR vers `develop`
 - commits au format [Conventional Commits](https://www.conventionalcommits.org/fr/) (`feat:`, `fix:`, `ci:`, `docs:`…)
-- release : PR `develop` → `main`, puis tag
+- release : sur `develop`, monter la version (`npm version patch|minor|major --no-git-tag-version`), puis PR `develop` → `main` dont la description sert de notes de version. Au merge, le workflow [`release.yml`](.github/workflows/release.yml) crée le tag et la GitHub Release, et ferme les issues référencées (`Closes #N`) par les PR embarquées
 
-La CI (lint, typecheck, build, audit) est obligatoire pour merger. Un second job vérifie que le CV tient sur une page et lance Lighthouse sur `/` et `/cv/`.
+La CI (lint, typecheck, build, audit) est obligatoire pour merger. Sur une PR vers `main`, elle vérifie aussi que la version de `package.json` n'est pas déjà publiée. Un second job vérifie que le CV tient sur une page et lance Lighthouse sur `/` et `/cv/`.
 
 ## Docker
 
