@@ -13,6 +13,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  version:
+    name: Version
+    # Une release (PR vers main) doit porter une nouvelle version dans package.json
+    if: github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Version pas encore publiée
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if git ls-remote --exit-code --tags origin "refs/tags/$version" > /dev/null; then
+            echo "::error::$version est déjà publiée : npm version patch|minor|major --no-git-tag-version"
+            exit 1
+          fi
+          echo "Nouvelle version : $version"
+
   checks:
     name: Lint, typecheck & build
     runs-on: ubuntu-latest

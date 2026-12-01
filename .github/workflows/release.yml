@@ -1,0 +1,54 @@
+name: Release
+
+# Au merge d'une PR vers main :
+# - crée le tag et la GitHub Release depuis la version de package.json,
+#   avec la description de la PR comme notes de version ;
+# - ferme les issues référencées (Closes #N) par la PR et par les PR qu'elle embarque,
+#   que GitHub ne ferme pas seul puisqu'elles ont été mergées sur develop.
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: read
+
+jobs:
+  release:
+    name: Tag, release & issues
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+
+      - name: Tag et GitHub Release
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if git ls-remote --exit-code --tags origin "refs/tags/$version" > /dev/null; then
+            echo "::error::$version est déjà publiée : mets à jour la version de package.json."
+            exit 1
+          fi
+          gh pr view "$PR_NUMBER" --json body -q .body > notes.md
+          gh release create "$version" --target "$MERGE_SHA" --title "Portfolio $version" --notes-file notes.md
+
+      - name: Fermeture des issues
+        if: success() || failure()
+        run: |
+          prs=$(gh pr view "$PR_NUMBER" --json commits -q '.commits[].messageHeadline' \
+            | grep -oP '^Merge pull request #\K[0-9]+' || true)
+          issues=$(for pr in "$PR_NUMBER" $prs; do gh pr view "$pr" --json body -q .body; done \
+            | grep -oiP '\b(close[sd]?|fix(e[sd])?|resolve[sd]?)\s+#\K[0-9]+' | sort -un || true)
+          for issue in $issues; do
+            if [ "$(gh issue view "$issue" --json state -q .state)" = "OPEN" ]; then
+              gh issue close "$issue" --reason completed --comment "En production avec la release #$PR_NUMBER."
+            fi
+          done
